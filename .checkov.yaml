@@ -1,0 +1,26 @@
+# Exceptions Checkov du lab, chacune justifiée.
+# En production, ces contrôles seraient corrigés plutôt qu'ignorés.
+skip-check:
+  # --- Choix de coût ou de simplicité propres au lab ---
+  - CKV_AWS_157   # RDS Multi-AZ : non supporté par SQL Server Express (passer en sqlserver-se en prod)
+  - CKV_AWS_293   # Deletion protection RDS : variable deletion_protection, false en lab pour pouvoir détruire
+  - CKV_AWS_150   # Deletion protection ALB : idem, lab éphémère
+  - CKV_AWS_353   # Performance Insights : non nécessaire en lab
+  - CKV_AWS_118   # Enhanced monitoring RDS : non nécessaire en lab
+  - CKV_AWS_338   # Rétention des logs 1 an : 30 jours suffisent en lab
+  - CKV_AWS_158   # Chiffrement KMS des log groups : chiffrement par défaut de CloudWatch utilisé
+  - CKV2_AWS_64   # Politique KMS explicite : politique par défaut du compte utilisée
+  - CKV_AWS_394   # Zones de disponibilité : les 2 premières AZ sont sélectionnées explicitement
+  # --- HTTPS : nécessite un nom de domaine et un certificat ACM (voir README, pistes d'amélioration) ---
+  - CKV_AWS_2
+  - CKV_AWS_103
+  - CKV2_AWS_20
+  - CKV_AWS_378   # Trafic ALB -> tâches en HTTP à l'intérieur du VPC privé
+  - CKV2_AWS_28   # WAF : à ajouter avec le listener HTTPS
+  - CKV_AWS_91    # Logs d'accès ALB : nécessitent un bucket dédié
+  # --- Bucket de state ---
+  - CKV_AWS_18    # Access logging : nécessite un second bucket
+  - CKV2_AWS_62   # Notifications d'événements : inutiles pour un state
+  - CKV_AWS_144   # Réplication inter-région : hors périmètre du lab
+  # --- Bootstrap ---
+  - CKV_AWS_274   # AdministratorAccess sur le rôle CI : limité au dépôt via OIDC, à restreindre en prod

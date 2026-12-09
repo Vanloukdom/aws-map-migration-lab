@@ -1,0 +1,4 @@
+region       = "eu-west-3"
+project      = "map-lab"
+environment  = "dev"
+allowed_cidr = "0.0.0.0/0" # mettre son IP publique en /32 pour limiter l'accès

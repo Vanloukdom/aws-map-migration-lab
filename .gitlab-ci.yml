@@ -1,0 +1,71 @@
+# Équivalent GitLab CI de la pipeline infra (.github/workflows/terraform.yml).
+# Inutilisé sur GitHub : présent pour montrer la même chaîne sur GitLab.
+# Variables à définir dans GitLab : AWS_ROLE_ARN, TF_STATE_BUCKET, AWS_REGION.
+
+stages: [validate, security, plan, apply]
+
+variables:
+  TF_DIR: terraform/envs/dev
+  AWS_REGION: eu-west-3
+
+default:
+  image:
+    name: hashicorp/terraform:1.10
+    entrypoint: [""]
+
+# Authentification OIDC : GitLab émet un jeton, AWS STS l'échange contre des droits temporaires
+.aws_oidc:
+  id_tokens:
+    AWS_OIDC_TOKEN:
+      aud: sts.amazonaws.com
+  before_script:
+    - apk add --no-cache aws-cli
+    - >
+      export $(printf "AWS_ACCESS_KEY_ID=%s AWS_SECRET_ACCESS_KEY=%s AWS_SESSION_TOKEN=%s"
+      $(aws sts assume-role-with-web-identity
+      --role-arn "$AWS_ROLE_ARN"
+      --role-session-name "gitlab-$CI_PIPELINE_ID"
+      --web-identity-token "$AWS_OIDC_TOKEN"
+      --duration-seconds 3600
+      --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]'
+      --output text))
+    - terraform -chdir=$TF_DIR init -input=false
+      -backend-config="bucket=$TF_STATE_BUCKET"
+      -backend-config="key=envs/dev/terraform.tfstate"
+      -backend-config="region=$AWS_REGION"
+      -backend-config="use_lockfile=true"
+
+fmt-validate:
+  stage: validate
+  script:
+    - terraform fmt -check -recursive terraform
+    - terraform -chdir=$TF_DIR init -backend=false -input=false
+    - terraform -chdir=$TF_DIR validate
+
+checkov:
+  stage: security
+  image:
+    name: bridgecrew/checkov:latest
+    entrypoint: [""]
+  script:
+    - checkov -d terraform --framework terraform --config-file .checkov.yaml
+
+plan:
+  stage: plan
+  extends: .aws_oidc
+  script:
+    - terraform -chdir=$TF_DIR plan -input=false -out=tfplan
+  artifacts:
+    paths: [$TF_DIR/tfplan]
+    expire_in: 1 week
+
+apply:
+  stage: apply
+  extends: .aws_oidc
+  script:
+    - terraform -chdir=$TF_DIR apply -input=false tfplan
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual # validation humaine avant toute modification de l'infra
+  environment:
+    name: dev
