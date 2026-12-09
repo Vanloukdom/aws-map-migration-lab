@@ -19,11 +19,11 @@ jobs:
           echo "Longueur : ${#ROLE}"
           echo "Début : ${ROLE:0:30}"
         env:
-          ROLE: ${{ secrets.AWS_ROLE_ARN }}
+          ROLE: ${{ vars.AWS_ROLE_ARN }}
 
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: eu-west-3
 
       - run: aws sts get-caller-identity
